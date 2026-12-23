@@ -1,5 +1,5 @@
 /* Keeps the app working offline. It only ever stores the app's own files and the typefaces. */
-const C = 'palace-67502bd3e9', F = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'bow-64.png'];
+const C = 'palace-238fbcf6cb', F = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'bow-64.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('palace-') && x !== C && x !== 'palace-fonts').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
