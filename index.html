@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Palace">
 <!-- The page is not allowed to send data anywhere. The only outside files are the typefaces. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://api.github.com; form-action 'none'; base-uri 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
 <link rel="icon" type="image/png" href="bow-64.png">
@@ -539,6 +539,12 @@ canvas.voice{display:block;width:150px;height:118px;margin:0 auto 8px;border-bot
 #app[data-mode=book] #clock{background:rgba(255,251,248,.94);border-radius:19px;padding:0 13px 0 6px}
 @media(max-height:720px){.l-stuck .mid>p{margin-block:3px}.l-stuck .mid h3{margin:8px 0 5px}.l-stuck .mid .links{margin-top:6px}}
 .l-who .face{pointer-events:none}
+
+.l-sync .mid{max-height:calc(100% - var(--top) - 60px);overflow-y:auto;scrollbar-width:none;padding-bottom:20px}
+.l-sync .mid>p{width:100%;max-width:440px;margin-inline:auto;text-align:center;color:var(--ink)}.l-sync input{margin:12px 0;padding:12px 16px;background:var(--paper);border:1px solid #edc3cf;border-radius:14px}
+.l-sync .face{pointer-events:none}.l-sync .no{background:var(--paper);border:1px solid #edc3cf;border-radius:14px;padding:10px 14px}.l-sync .how{margin-top:18px;text-align:left}.l-sync .how ol{margin:6px 0 0;padding-left:22px}.l-sync .how li{margin:6px 0;color:var(--ink);line-height:1.4}.l-sync .how .link{display:inline;padding:0;min-height:0}
+.l-sync .qr{display:block;width:min(300px,74vw);height:auto;aspect-ratio:1;margin:10px auto;border-radius:12px;image-rendering:pixelated}
+.l-sync input{width:100%;max-width:440px}.l-sync .paper::before,.l-sync .paper::after{display:none}
 
 </style>
 </head>
@@ -1426,7 +1432,7 @@ const WEIGHTS = {1: 'Light', 2: 'Medium', 3: 'Heavy'};
 /* light things are blossoms, care is a rose, real work is a lily (heavy ones open three) */
 const kindOf = s => s.cat === 'care' ? 'rose' : s.w === 1 ? 'blossom' : 'lily';
 const deco = s => { if (!CATS[s.cat]) s.cat = 'life'; s.w = cl(Math.round(+s.w) || 2, 1, 3); return {...s, kind: kindOf(s), col: CATS[s.cat].col, p: (parseInt(String(s.id).slice(-3), 36) || 1) % 6}; };
-const BLANK = () => ({app: 'palace', v: 2, ready: false, name: '', bed: '23:30', wake: '08:00', timed: false, lateday: '', upday: '', slept: 0, sound: true, identity: '', lines: [], seeds: [], grow: null, flowers: [], pages: [], brave: [], mins: [], stars: [], did: {}, hab: {}, chose: [], sk: [], mv: {}, draft: null, moon: '', favs: [], glitter: 0, morning: '', night: '', desk: '', sign: '', always: '', queen: [], wishes: [], backup: 0});
+const BLANK = () => ({app: 'palace', v: 2, ready: false, name: '', bed: '23:30', wake: '08:00', timed: false, lateday: '', upday: '', slept: 0, sound: true, identity: '', lines: [], seeds: [], grow: null, flowers: [], pages: [], brave: [], mins: [], stars: [], did: {}, hab: {}, chose: [], sk: [], mv: {}, draft: null, moon: '', favs: [], glitter: 0, morning: '', night: '', desk: '', sign: '', always: '', queen: [], wishes: [], gone: [], backup: 0});
 /* brings everything from earlier versions along: tasks become seeds, finished ones flowers, writing stays writing */
 function carry(d) {
   const s = Object.assign(BLANK(), d); if ((d.v || 1) >= 2) return s; s.v = 2;
@@ -1447,9 +1453,9 @@ try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw
 const vault = (how, f) => new Promise((ok, no) => { const o = indexedDB.open('palace', 1); o.onupgradeneeded = () => o.result.createObjectStore('copies'); o.onerror = () => no(o.error); o.onsuccess = () => { const db = o.result, t = db.transaction('copies', how), r = f(t.objectStore('copies')); t.oncomplete = () => { db.close(); ok(r?.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; }; });
 let copyT, copied = 0; function copyNow() { clearTimeout(copyT); if (!S.ready) return Promise.resolve(); const text = JSON.stringify(S), day = 'day ' + dayKey(); return vault('readwrite', s => { s.put(text, 'now'); s.put(text, day); const k = s.getAllKeys(); k.onsuccess = () => k.result.filter(x => /^day /.test(x)).sort().slice(0, -21).forEach(x => s.delete(x)); }).then(() => { copied = Date.now(); }).catch(() => {}); }
 /* if the main store was ever emptied or damaged, the second copy brings everything back */
-async function heal() { if (S.ready) return copyNow(); try { const text = await vault('readonly', s => s.get('now')); if (!text || S.ready) return; const d = carry(JSON.parse(text)); if (!d.ready) return; S = d; save(); S.grow && enterFocus(); landing(); toast('Everything is back where it was.'); } catch (e) {} }
+async function heal() { if (S.ready) return copyNow(); try { const text = await vault('readonly', s => s.get('now')); if (!text || S.ready) return; const d = carry(JSON.parse(text)); if (!d.ready) return; S = d; base = null; save(); S.grow && enterFocus(); landing(); toast('Everything is back where it was.'); } catch (e) {} }
 const forgetCopies = () => { clearTimeout(copyT); return vault('readwrite', s => { s.clear(); }).catch(() => {}); };
-function save() { clearTimeout(copyT); copyT = setTimeout(copyNow, 700); try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch (e) { if (canSave) toast('This browser isn\u2019t letting me save. Try outside private mode.'); canSave = false; } }
+function save() { noteSync(); clearTimeout(copyT); copyT = setTimeout(copyNow, 700); try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch (e) { if (canSave) toast('This browser isn\u2019t letting me save. Try outside private mode.'); canSave = false; } }
 
 /* whatever you do for yourself, you see it reach her */
 let care = null;
@@ -1549,7 +1555,7 @@ let last = 0, DT = .016;
 function skyBody(c, x0, u) {
   const r = 27 * u * GK() * (1 + glowUp * .1), gy = P.gY.x * H, s = Math.sin(Math.PI * SUN.k), x = W * mix(.13, .87, SUN.k), y = mix(gy - 38, Math.min(skyTop + r + 12, gy - 62), s), a = cl(P.gA.x) * cl(P.mA.x), low = (1 - s) ** 2, ring = Array.from({length: 16}, (_, i) => [x + Math.cos(i * TAU / 16) * r, y + Math.sin(i * TAU / 16) * r]);
   const on = near(x, y, r * 1.4); glowUp += ((on ? 1 : 0) - glowUp) * Math.min(1, DT * 5);
-  c.save(); c.globalAlpha = a; const col = SUN.sun ? hexMix('#ffd457', '#ff9f72', low * .85) : '#fff3d6', g = c.createRadialGradient(x, y, r * .8, x, y, r * 2.7); g.addColorStop(0, rgba(col, .6)); g.addColorStop(.4, rgba(col, .24)); g.addColorStop(1, rgba(col, 0)); dot(c, x, y, r * 2.7, g); boil = 0; nth = 860; S2(c, ring, col, 1, null, .6);
+  c.save(); c.globalAlpha = a; const col = SUN.sun ? hexMix('#ffd457', '#ff9f72', low * .85) : '#fff3d6', g = c.createRadialGradient(x, y, r * .8, x, y, r * 2.7); g.addColorStop(0, rgba(col, .6)); g.addColorStop(.4, rgba(col, .24)); g.addColorStop(1, rgba(col, 0)); dot(c, x, y, r * 2.7, g); dot(c, x, y, r - .5, col); boil = 0; nth = 860; S2(c, ring, col, 1, null, .6);
   if (!SUN.sun) for (const [p, q, z] of [[-.3, -.25, .2], [.3, .1, .26], [-.15, .45, .14]]) { c.fillStyle = 'rgba(226,196,196,.45)'; c.beginPath(); c.ellipse(x + p * r, y + q * r, z * r * 1.15, z * r, 0, 0, TAU); c.fill(); } c.restore();
 }
 function draw() {
@@ -1560,7 +1566,7 @@ function draw() {
     for (let y = 0; y < H - wy; y += st) { const k = y / h, q = Math.log(1 + k * 14) * 8, a = mv * (.35 + k * 3.2), dx = (Math.sin(q * 2.3 - T * .95) * 2 + Math.sin(q * 5.1 + T * .6) * 1.1) * a, yy = cl(y + Math.sin(q * 3.4 - T * .8) * (1 + k * 5) * mv, 0, h - 5); c.drawImage(still, 0, yy * sy, still.width, (st + 1) * sy, dx - 12, wy + y, W + 24, st + 1); }
     for (let i = 0; i < 22; i++) { const life = 2.6 + (i % 5) * .5, n = Math.floor(T / life + i * .37), k = (T / life + i * .37) % 1, rn = rng(1 + i * 71 + n * 13), d = rn() ** 1.3, y = wy + 5 + d * H * .34, w = (20 + d * 44) * (.6 + rn() * .7); c.globalAlpha = Math.sin(k * Math.PI) ** 2 * .62 * (1 - d * .55) * cl(P.pool.x) * mv; c.drawImage(glint, cx + (rn() - .5) * R * (1.7 + d * 1.6) - w / 2 + (k - .5) * 5, y, w, 3 + d * 5); }
   }
-  if (P.gA.x > .01 && P.mA.x > .01) { skyBody(c, x0, u); /* the palace, barely there */ const z = Math.min((P.gY.x * H - skyTop) / 330, W / 470, 1.300) * .980; c.globalAlpha = cl(P.gA.x) * cl(P.mA.x) * .260; c.drawImage(palace(), x0 - 230 * z + (desk.matches ? W * .080 : 0), P.gY.x * H - 26 - 322 * z, 460 * z, 330 * z); c.globalAlpha = 1; }
+  if (P.gA.x > .01 && P.mA.x > .01) { /* the palace, barely there, with the sun or moon whole in front of it */ const z = Math.min((P.gY.x * H - skyTop) / 330, W / 470, 1.300) * .980; c.globalAlpha = cl(P.gA.x) * cl(P.mA.x) * .260; c.drawImage(palace(), x0 - 230 * z + (desk.matches ? W * .080 : 0), P.gY.x * H - 26 - 322 * z, 460 * z, 330 * z); c.globalAlpha = 1; skyBody(c, x0, u); }
   if (P.gA.x > .01) { c.globalAlpha = cl(P.gA.x); const bd = BED(); for (let n = Math.max(0, bd.length - plots().length); n < bd.length; n++) { const f = bd[n], q = plot(n); if (!f.h || fly?.id === f.id) continue; c.save(); c.translate(q.x, q.y); c.scale(q.s, q.s); glow(c, -TALL[kindOf(f)], .95, calm.matches ? 0 : T + n); c.restore(); } c.drawImage(turf, 0, P.gY.x * H - 52, W, 170); hillside(c, P.gY.x * H); c.fillStyle = LAWN[2]; c.fillRect(0, P.gY.x * H + 117.5, W, H); garden(c, [2, 1]); }
   if (P.pool.x > .5) ripple(c, wy);
   if (A > .01) {
@@ -1592,7 +1598,6 @@ function draw() {
   if (P.ba.x > .01 && (S.grow ? tidying(S.grow) : bath.den)) { const a = cl(P.ba.x), s = P.baS.x, y = P.baY.x * H; if (S.grow) bath.den = S.grow; c.save(); c.globalAlpha = a; c.fillStyle = PAPER; c.fillRect(0, 0, W, H); if (!desk.matches) { c.beginPath(); c.rect(0, 0, W, y + 26 * s); c.clip(); } c.translate(x0, desk.matches ? y - 4 * s : y - 26 * s); c.scale(s, s); c.translate(-maid.cam, 0); boil = calm.matches ? 0 : Math.floor(T * 6) % 4; nth = 0; tidyRoom(c, bath.den, calm.matches ? 1.6 : T, maid.cam - x0 / s, maid.cam + x0 / s, -y / s, a); c.restore(); if (!desk.matches) { c.globalAlpha = a; nth = 990; ln(c, [[0, y + 26 * s], [W * .4, y + 26 * s], [W, y + 26 * s]], 1.200); } c.globalAlpha = 1; }
   else if (P.ba.x > .01) { bath.den = null; const g = S.grow, st = g?.steps.find(x => !x.done), k = bathing(g) && st ? bathPose(st.t) : bath.k || 'robe'; if (k !== bath.k) bath = {k, t0: T}; const a = cl(P.ba.x), s = P.baS.x, y = P.baY.x * H, t = calm.matches ? 1.6 : T - bath.t0, wet = /soak|lather/.test(k) || k === 'taps' && t > .9; c.save(); c.globalAlpha = a; c.fillStyle = PAPER; c.fillRect(0, 0, W, H); if (!desk.matches) { c.beginPath(); c.rect(0, 0, W, y + 26 * s); c.clip(); } c.translate(x0 - (desk.matches ? 0 : 16 * s), y); c.scale(s, s); c.drawImage(room(), -380, -330, 760, 480); if (wet) for (let i = 0; i < 16; i++) { const u = (t * 1.500 + i * .37) % 1, x = 134 + (i % 5 - 2) * 7 * (1 + u * .5), yy = -246 + u * (k === 'taps' ? 164 : 78); c.globalAlpha = a * (1 - u * .6); ln(c, [[x, yy], [x + (i % 5 - 2) * .8, yy + 9]], 1.500, '#7fb0cc', .2); } c.globalAlpha = a * (calm.matches ? 1 : cl((T - bath.t0) / .25)); const f = STAND[k] ?? -20; if (STAND[k] !== 134) c.drawImage(tub(), -380, -330, 760, 480); c.save(); c.translate(f, STAND[k] === 134 ? 0 : 10); boil = calm.matches ? 0 : Math.floor(T * 6) % 4; nth = 0; MOVER[k](c, t); c.restore(); if (pup('bath')) corgi(c, ['bath', 'sit', -84, 12, .78], t); c.globalAlpha = a; if (STAND[k] === 134) c.drawImage(tub(), -380, -330, 760, 480); c.restore(); if (!desk.matches) { c.globalAlpha = a; nth = 990; ln(c, [[0, y + 26 * s], [W * .4, y + 26 * s], [W, y + 26 * s]], 1.200); } c.globalAlpha = 1; }
   if (P.sk.x > .01) { const a = cl(P.sk.x), s = P.skS.x, y = P.skY.x * H, t = calm.matches ? 1.6 : T - girl.t0, mv = MOVER[girl.k]; c.globalAlpha = a; c.fillStyle = PAPER; c.fillRect(0, 0, W, H); mv ? mover(c, x0, y, s, girl.k, t) : mini(c, x0, y, s, girl.k, t, P.lift.x, girl.loose, girl.night); c.globalAlpha = 1; }
-  if (halo > 0 && A > .1) { c.globalAlpha = A; c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = '#d9849f'; c.beginPath(); c.arc(x0, cy, R * 1.17, -TAU / 4, -TAU / 4 + TAU * halo); c.stroke(); }
   if (P.seedA.x > .01 && hero) { c.save(); c.globalAlpha = cl(P.seedA.x); c.translate(x0, P.seedY.x * H); c.rotate(Math.sin(T * .8) * .06); seedDraw(c, (19 + hero.w * 5) * P.seedS.x * u, hero.col); c.restore(); }
   falling = falling.filter(f => { const k = (T - f.t0) / .85; if (k >= 1) { P.cS.v -= .5; snd.drop(f.w); buzz(12); return false; } if (k < 0) return true; const y = k < .4 ? mix(f.y, cy - R * 1.1, easeOut(k / .4)) : mix(cy - R * 1.1, cy, ((k - .4) / .6) ** 2); c.save(); c.globalAlpha = 1; c.translate(cx, y); c.rotate((1 - k) * 2); seedDraw(c, (7.5 + f.w * 2.6) * mix(1.6, R / 118 * 1.15, easeIO(k)), f.col); c.restore(); return true; });
   /* a new flower rises out of the soil in its own place, so nothing crosses anything */
@@ -1607,6 +1612,148 @@ function frame(n) {
   for (let i = 0; i < 2; i++) for (const k in P) P[k].step(DT / 2);
   tweens = tweens.filter(w => { const k = cl((T - w.t0) / w.d); w.f(w.ease(k)); if (k >= 1) { w.end?.(); return false; } return true; }); feel(); draw(); const cur = hot && PTR.on ? 'pointer' : ''; if (app.style.cursor !== cur) app.style.cursor = cur;
 }
+
+
+/* ---------- One palace, on every device ----------
+   Everything is locked on this device (AES-256) before it goes anywhere. The locked copy lives in the owner's own private
+   GitHub repository. Only someone holding the palace link can open it. Each device keeps its own full copy as well. */
+const GH = 'https://api.github.com', SK = 'palace.sync', BK = 'palace.base', HOME_REPO = 'my-palace', REF = 'heads/data';
+/* what belongs to one device only */
+const HERE = new Set(['_b', 'backup', 'sound', 'at', 'atId', 'asks', 'lateday', 'slept', 'glitter', 'mv', 'sk', 'rest', 'woke']);
+let sync = null, base = null, syncing = false, kickT, lastPush = 0, joining = '', warned = 0;
+const copyOf = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+const canon = x => Array.isArray(x) ? '[' + x.map(canon).join() + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(x[k])).join() + '}' : JSON.stringify(x ?? null);
+const same = (a, b) => canon(a) === canon(b), isMap = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const pure = s => Object.fromEntries(Object.entries(s).filter(([k]) => !HERE.has(k)));
+try { sync = JSON.parse(localStorage.getItem(SK) || 'null'); const b = JSON.parse(localStorage.getItem(BK) || 'null'); if (b?._b && b._b === S._b) base = b.d; } catch (e) { sync = sync?.t ? sync : null; }
+const keepSync = () => { try { sync ? localStorage.setItem(SK, JSON.stringify(sync)) : localStorage.removeItem(SK); } catch (e) {} };
+/* the last agreed version. It counts only while it matches what is on this device; without it, nothing is ever treated as deleted */
+function agree(d) { base = d ? copyOf(d) : null; S._b = base ? uid() : ''; muted = 1; save(); muted = 0; try { base ? localStorage.setItem(BK, JSON.stringify({_b: S._b, d: base})) : localStorage.removeItem(BK); } catch (e) { try { localStorage.removeItem(BK); } catch (x) {} } }
+let muted = 0;
+
+/* --- putting two versions together: additions from both sides are kept, and a removal counts only if that item wasn't changed --- */
+const nameOf = x => x && typeof x === 'object' ? x.id ? 'i' + x.id : canon(x) : 's' + x;
+function mixList(b, m, t, mine) {
+  const by = a => new Map((a || []).map(x => [nameOf(x), x])), B = by(b), M = by(m), O = by(t), out = [], seen = new Set();
+  for (const x of [...((mine ? m : t) || []), ...((mine ? t : m) || [])]) {
+    const k = nameOf(x); if (seen.has(k)) continue; seen.add(k); const i = M.get(k), j = O.get(k), o = B.get(k);
+    if (M.has(k) && O.has(k)) out.push(same(i, j) || o === undefined ? (mine ? i : j) : same(i, o) ? j : same(j, o) ? i : mine ? i : j);
+    else if (!B.has(k) || !same(x, o)) out.push(x);
+  }
+  if (out.length && out.every(x => x?.ts)) out.sort((p, q) => p.ts - q.ts); return out;
+}
+function mixMap(b, m, t, mine) {
+  const out = {}; for (const k of new Set([...Object.keys(m || {}), ...Object.keys(t || {})])) {
+    const i = m?.[k], j = t?.[k], o = b?.[k]; let v;
+    if (same(i, j)) v = i; else if (i === undefined || j === undefined) { const x = i === undefined ? j : i; v = o !== undefined && same(x, o) ? undefined : x; }
+    else if (isMap(i) && isMap(j)) v = mixMap(isMap(o) ? o : {}, i, j, mine); else if (k === 'water' && b && +i >= 0 && +j >= 0) v = Math.max(0, (+i || 0) + (+j || 0) - (+o || 0)); else if (k === 'water') v = Math.max(+i || 0, +j || 0);
+    else v = o !== undefined && same(i, o) ? j : o !== undefined && same(j, o) ? i : mine ? i : j;
+    if (v !== undefined) out[k] = v;
+  } return out;
+}
+function mix3(b, m, t, mine) {
+  const out = {}, Z = pure(BLANK());
+  for (const k of new Set([...Object.keys(m), ...Object.keys(t)])) {
+    const i = m[k], j = t[k], o = b?.[k];
+    if (same(i, j)) out[k] = i; else if (Array.isArray(i) || Array.isArray(j)) out[k] = mixList(o, i || [], j || [], mine); else if (k === 'did' || k === 'hab') out[k] = mixMap(b ? o || {} : null, i || {}, j || {}, mine);
+    else if (b ? same(i, o) : i === undefined || same(i, Z[k])) out[k] = j; else if (b ? same(j, o) : j === undefined || same(j, Z[k])) out[k] = i;
+    else if (k === 'identity') out[k] = String(i).includes(j) ? i : String(j).includes(i) ? j : j + '\n\n' + i; else { out[k] = mine ? i : j; const lost = mine ? j : i; if (k === 'draft' && lost && lost.ts !== out[k]?.ts) { const p = pageOf(lost); if (p) (out._late = out._late || []).push(p); } if (k === 'grow' && lost && lost.id !== out[k]?.id && !lost.soft) (out._park = out._park || []).push(lost); }
+  }
+  const late0 = out._late || [], park0 = out._park || []; delete out._late; delete out._park;
+  const gone = new Set(out.gone || []), done = new Set((out.flowers || []).map(f => f.id)); out.pages = [...(out.pages || []), ...late0].filter(p => !gone.has(p.id)).sort((p, q) => p.ts - q.ts);
+  if (out.grow && done.has(out.grow.id)) out.grow = null;
+  for (const g of park0) if (!out.seeds.some(s => s.id === g.id)) { const s = {...g, first: 1}; delete s.end; delete s.left; delete s.rang; out.seeds.push(s); }
+  out.seeds = (out.seeds || []).filter(s => !done.has(s.id) && s.id !== out.grow?.id); return out;
+}
+
+/* --- the lock --- */
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const lockKey = () => crypto.subtle.importKey('raw', un64(sync.k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal(o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await lockKey(), new TextEncoder().encode(JSON.stringify(o)))), u = new Uint8Array(12 + c.length); u.set(iv); u.set(c, 12); return 'P1.' + b64(u); }
+async function unseal(s) { try { const u = un64(s.trim().slice(3)); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: u.subarray(0, 12)}, await lockKey(), u.subarray(12)))); } catch (e) { throw {say: 'lock'}; } }
+
+/* --- the private repository --- */
+async function gh(path, body, how, raw) {
+  let r; try { r = await fetch(GH + path, {method: how || (body ? 'POST' : 'GET'), signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: {Authorization: 'Bearer ' + sync.t, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined}); } catch (e) { throw {say: 'offline'}; }
+  if (r.ok) return raw ? r.text() : r.status === 204 ? {} : r.json(); throw {status: r.status, say: r.status === 401 ? 'key' : r.status === 403 || r.status === 429 ? 'busy' : r.status === 404 ? 'missing' : 'trouble'};
+}
+const repo = p => `/repos/${sync.r}${p}`;
+const tipNow = async () => { try { return (await gh(repo('/git/ref/' + REF))).object.sha; } catch (e) { if (e.status === 404 || e.status === 409) return ''; throw e; } };
+const readAt = async sha => { const o = await unseal(await gh(repo('/contents/palace.txt?ref=' + sha), null, 'GET', 1)); if (o?.d?.app !== 'palace') throw {say: 'lock'}; return o; };
+/* one version is kept, with no trail behind it, so a page that is let go doesn't linger */
+async function send(d, was) {
+  sync.id = sync.id || uid(); const n = (sync.n || 0) + 1, v = {...sync.v, [sync.id]: n};
+  const blob = await gh(repo('/git/blobs'), {content: await seal({v, at: sync.at || Date.now(), d}), encoding: 'utf-8'}), tree = await gh(repo('/git/trees'), {tree: [{path: 'palace.txt', mode: '100644', type: 'blob', sha: blob.sha}]});
+  const who = {name: 'My Palace', email: 'palace@localhost', date: new Date().toISOString()}, c = await gh(repo('/git/commits'), {message: 'Saved', tree: tree.sha, parents: [], author: who, committer: who}); if (await tipNow() !== was) return '';
+  await (was ? gh(repo('/git/refs/' + REF), {sha: c.sha, force: true}, 'PATCH') : gh(repo('/git/refs'), {ref: 'refs/' + REF, sha: c.sha})); sync.n = n; sync.v = v; return c.sha;
+}
+
+/* --- keeping step --- */
+const settled = () => !busy && /^(home|morning|inner|hello|late|sleep|sync)$/.test(mode) && $('#pop').hidden && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+function adopt(n) { const here = Object.fromEntries(Object.entries(S).filter(([k]) => HERE.has(k))), was = S.grow?.id; S = {...BLANK(), ...n, ...here}; hero = null; care = null; if (S.grow) enterFocus(); return was; }
+function kick(ms = 2500) { if (!sync) return; clearTimeout(kickT); kickT = setTimeout(step, Math.max(ms, lastPush + 12000 - Date.now())); }
+/* called by save(): something changed here */
+function noteSync() { if (!sync || muted) return; sync.at = Date.now(); kick(); }
+async function step(now) {
+  if (!sync || joining || syncing) return; if (navigator.onLine === false) { sync.say = 'offline'; return; } syncing = true; clearTimeout(kickT); kickT = 0;
+  try {
+    const sha = await tipNow(); let fresh = 0;
+    if (sha && (sha !== sync.sha || !base && !sync.over)) { if (!settled() && now !== 1) { kick(5000); return; } const t = await readAt(sha); if (!settled() && now !== 1) { kick(5000); return; }
+      if ((t.v?.[sync.id] || 0) < (sync.n || 0)) base = null; sync.v = {...sync.v, ...t.v}; const mine = pure(S), n = S.ready ? mix3(base, mine, t.d, (sync.at || 0) > (t.at || 0)) : t.d; fresh = !same(n, mine); if (fresh) adopt(copyOf(n)); agree(t.d); sync.sha = sha; if (fresh && mode !== 'sync') arrive(); }
+    if (S.ready) { const d = copyOf(pure(S)); if (!base || !same(d, base)) { const at = await send(d, sha); if (!at) { kick(1500); return; } sync.sha = at; lastPush = Date.now(); agree(d); } }
+    sync.ok = Date.now(); sync.say = ''; warned = 0;
+  } catch (e) { sync.say = e?.say || 'trouble'; if (!e?.say) console.warn('sync', e); if (/key|missing|lock/.test(sync.say) && !warned) { warned = 1; toast('My devices are out of step. Everything here is safe.'); } else if (/busy|trouble/.test(sync.say)) kick(60000); }
+  finally { syncing = false; keepSync(); if (mode === 'sync' && !$('.layer:not(.out) input')) redraw(); }
+}
+const arrive = () => { if (mode === 'hello' || !S.timed) return landing(); if (mode === 'late' && D.kn) return; show(mode, mode === 'home' ? {} : D, {still: true}); };
+setInterval(() => { if (!document.hidden && !kickT) step(); }, 40000); addEventListener('online', () => kick(800)); addEventListener('focus', () => { if (sync && Date.now() - (sync.ok || 0) > 8000) kick(200); });
+document.addEventListener('visibilitychange', () => { if (!sync) return; if (document.hidden) { keepSync(); if (kickT) step(); } else step(); });
+
+/* --- connecting --- */
+const palaceCode = () => `P1.${sync.t}.${sync.k}.${sync.r}`, palaceLink = () => (location.protocol === 'https:' ? location.origin + location.pathname.replace(/index\.html$/, '') : `https://${sync.r.split('/')[0]}.github.io/palace/`) + '#join=' + palaceCode();
+const readCode = s => { const m = String(s).match(/P1\.([A-Za-z0-9_]+)\.([\w-]{43})\.([\w.-]+\/[\w.-]+)/); return m && {t: m[1], k: m[2], r: m[3]}; };
+const SAY = {offline: 'I\u2019m offline. I\u2019ll catch up by myself.', key: 'GitHub didn\u2019t accept the key. It may have been removed.', missing: `I can\u2019t reach \u201c${HOME_REPO}\u201d with this key. When making it, pick \u201cOnly select repositories\u201d, then ${HOME_REPO}, with Contents set to Read and write.`, lock: 'This link doesn\u2019t open the palace saved there.', busy: 'GitHub asked me to wait a minute. I\u2019ll try again by myself.', trouble: 'Something went wrong on the way. Everything here is safe.'};
+/* a link is joined only after a yes, because joining shares this device's palace with whoever made it */
+async function join(c) {
+  const old = sync, was = base, first = S.ready ? 0 : 1; sync = {...c, at: S.ready ? sync?.at || 1 : 0, sha: ''}; base = null; joining = 'yes'; redraw();
+  try {
+    if (!sync.r) { sync.r = (await gh('/user')).login + '/' + HOME_REPO; sync.k = b64(crypto.getRandomValues(new Uint8Array(32))); }
+    await gh(repo('')); const sha = await tipNow(); if (sha && !c.k) { if (!c.over) { D.over = c.t; throw {say: ''}; } sync.sha = sha; }
+    if (sha && c.k) await readAt(sha); joining = ''; await step(1); delete sync.over; if (sync.say) throw {say: sync.say}; keepSync(); navigator.storage?.persist?.().catch(() => {}); snd.bloom(); D = {sayNo: '', back: D.back, first}; redraw();
+  } catch (e) { joining = ''; if (!e || e.say === undefined) console.warn('join', e); sync = old; base = was; D.sayNo = e?.say === undefined ? SAY.trouble : e.say ? SAY[e.say] : ''; redraw(); }
+}
+function unsync() { sync = null; base = null; S._b = ''; clearTimeout(kickT); kickT = 0; keepSync(); try { localStorage.removeItem(BK); } catch (e) {} }
+
+/* --- a small QR code, drawn here so the link never leaves the device --- */
+function qr(text) {
+  const data = new TextEncoder().encode(text), EC = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30], BL = [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4];
+  const raw = v => { let r = (16 * v + 128) * v + 64; if (v > 1) { const n = (v / 7 | 0) + 2; r -= (25 * n - 10) * n - 55; if (v > 6) r -= 36; } return r; };
+  let v = 1; const cap = v => (raw(v) >> 3) - EC[v] * BL[v]; while (v < 15 && cap(v) < data.length + (v < 10 ? 2 : 3)) v++; if (v > 14) return null;
+  const bits = []; const put = (x, n) => { for (let i = n - 1; i >= 0; i--) bits.push(x >> i & 1); }; put(4, 4); put(data.length, v < 10 ? 8 : 16); data.forEach(b => put(b, 8)); put(0, Math.min(4, cap(v) * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(bits.slice(i, i + 8).reduce((a, b) => a * 2 + b, 0)); for (let p = 236; cw.length < cap(v); p ^= 253) cw.push(p);
+  const mul = (a, b) => { let z = 0; for (let i = 7; i >= 0; i--) { z = z << 1 ^ (z >>> 7) * 285; z ^= (b >>> i & 1) * a; } return z; }, gen = Array(EC[v] - 1).fill(0).concat(1); { let r = 1; for (let i = 0; i < EC[v]; i++) { for (let j = 0; j < gen.length; j++) { gen[j] = mul(gen[j], r); if (j + 1 < gen.length) gen[j] ^= gen[j + 1]; } r = mul(r, 2); } }
+  const ecc = d => { const r = Array(EC[v]).fill(0); for (const b of d) { const f = b ^ r.shift(); r.push(0); gen.forEach((g, i) => r[i] ^= mul(g, f)); } return r; };
+  const total = raw(v) >> 3, nb = BL[v], short = nb - total % nb, len = (total / nb | 0) - EC[v], blocks = []; for (let i = 0, k = 0; i < nb; i++) { const d = cw.slice(k, k += len + (i < short ? 0 : 1)); blocks.push([d, ecc(d)]); }
+  const all = []; for (let i = 0; i <= len; i++) for (const [d] of blocks) if (i < d.length) all.push(d[i]); for (let i = 0; i < EC[v]; i++) for (const [, e] of blocks) all.push(e[i]);
+  const n = v * 4 + 17, G = Array.from({length: n}, () => Array(n).fill(0)), F = Array.from({length: n}, () => Array(n).fill(0)), set = (x, y, b) => { if (x >= 0 && y >= 0 && x < n && y < n) { G[y][x] = +b; F[y][x] = 1; } };
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); } for (const [a, b] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let y = -4; y < 5; y++) for (let x = -4; x < 5; x++) { const q = Math.max(Math.abs(x), Math.abs(y)); set(a + x, b + y, q !== 2 && q !== 4); }
+  if (v > 1) { const c = (v / 7 | 0) + 2, st = Math.ceil((v * 4 + 4) / (c * 2 - 2)) * 2, pos = [6]; for (let p = n - 7; pos.length < c; p -= st) pos.splice(1, 0, p); pos.forEach((a, i) => pos.forEach((b, j) => { if (!(i === 0 && j === 0 || i === 0 && j === c - 1 || i === c - 1 && j === 0)) for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) set(a + x, b + y, Math.max(Math.abs(x), Math.abs(y)) !== 1); })); }
+  const fmt = m => { const d = 1 << 3 | m; let r = d; for (let i = 0; i < 10; i++) r = r << 1 ^ (r >>> 9) * 0x537; const b = (d << 10 | r) ^ 0x5412, g = i => b >>> i & 1; for (let i = 0; i < 6; i++) set(8, i, g(i)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, g(i)); for (let i = 0; i < 8; i++) set(n - 1 - i, 8, g(i)); for (let i = 8; i < 15; i++) set(8, n - 15 + i, g(i)); set(8, n - 8, 1); };
+  fmt(0); if (v > 6) { let r = v; for (let i = 0; i < 12; i++) r = r << 1 ^ (r >>> 11) * 0x1f25; const b = v << 12 | r; for (let i = 0; i < 18; i++) { const x = n - 11 + i % 3, y = i / 3 | 0; set(x, y, b >>> i & 1); set(y, x, b >>> i & 1); } }
+  let i = 0; for (let r = n - 1; r > 0; r -= 2) { if (r === 6) r = 5; for (let q = 0; q < n; q++) for (let j = 0; j < 2; j++) { const x = r - j, y = (r + 1 & 2) === 0 ? n - 1 - q : q; if (!F[y][x] && i < all.length * 8) { G[y][x] = all[i >> 3] >>> 7 - (i & 7) & 1; i++; } } }
+  const M = [(x, y) => (x + y) % 2, (x, y) => y % 2, x => x % 3, (x, y) => (x + y) % 3, (x, y) => ((x / 3 | 0) + (y / 2 | 0)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2]; let best = 1e9, pick = 0; const flip = m => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!F[y][x] && M[m](x, y) === 0) G[y][x] ^= 1; };
+  for (let m = 0; m < 8; m++) { flip(m); let s = 0; for (const L of [(a, b) => G[a][b], (a, b) => G[b][a]]) for (let a = 0; a < n; a++) { let run0 = 0, p = -1; for (let b = 0; b < n; b++) { const c = L(a, b); if (c === p) { run0++; if (run0 === 5) s += 3; else if (run0 > 5) s++; } else { p = c; run0 = 1; } } } for (let y = 1; y < n; y++) for (let x = 1; x < n; x++) if (G[y][x] === G[y - 1][x] && G[y][x] === G[y][x - 1] && G[y][x] === G[y - 1][x - 1]) s += 3; if (s < best) { best = s; pick = m; } flip(m); }
+  flip(pick); fmt(pick); return G;
+}
+function drawQr(cv, text) { const g = qr(text), c = cv.getContext('2d'); if (!g) return cv.remove(); const n = g.length + 8, z = Math.max(4, Math.floor(640 / n)); cv.width = cv.height = n * z; c.fillStyle = '#fff'; c.fillRect(0, 0, n * z, n * z); c.fillStyle = '#4a1f36'; g.forEach((r, y) => r.forEach((b, x) => { if (b) c.fillRect((x + 4) * z, (y + 4) * z, z, z); })); }
+const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return !t ? 'not yet' : m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : new Date(t).toLocaleString([], {weekday: 'long', hour: 'numeric', minute: '2-digit'}); };
+const KEYPAGE = 'https://github.com/settings/personal-access-tokens/new?name=My+Palace&description=' + encodeURIComponent('Keeps my palace the same on all my devices') + '&expires_in=none&contents=write';
+const syncView = d => { const shut = '<button class="close" data-a="syncback">Close</button>', page = x => `${shut}<div class="mid high">${x}</div>`;
+  if (joining === 'yes') return page(`${voice('knight')}<h1 class="say">Finding my palace\u2026</h1><p>One moment.</p>`);
+  if (d.ask) return page(`${voice('knight')}<h1 class="say">Open my palace here?</h1><p>${S.ready ? 'What\u2019s on this device joins the palace in this link, and they stay the same from now on.' : 'Everything I\u2019ve saved will appear on this device, and stay the same everywhere.'}</p><p><b>Only say yes to a link I made myself.</b></p>${btn('Yes, it\u2019s mine', 'joinyes')}<div class="links">${link('No, leave it', 'joinno')}</div>`);
+  if (sync) return page(`${voice('queen')}<h1 class="say">${d.first ? 'Welcome home' : 'My palace is everywhere'}</h1><p>${sync.say ? esc(SAY[sync.say] || SAY.trouble) : 'Every task, page and flower is the same on each device I connect.'}</p><p class="fine">Last in step: ${esc(ago(sync.ok))}</p>${d.qr ? `<canvas class="qr" aria-label="Code to scan with my phone"></canvas><p>Point my phone\u2019s camera at this. Whoever has this link can read my palace, so keep it like a password.</p>${btn('Copy my palace link', 'synccopy')}` : d.first ? btn('Go in', 'syncin') : btn('Add my phone', 'syncqr')}<div class="links">${d.qr || d.first ? '' : link('Check now', 'syncnow')}${d.first ? link('Copy my palace link', 'synccopy') : link('Disconnect this device', 'unsync')}</div>`);
+  return page(`<h1 class="say">One palace, everywhere</h1><p>The same tasks, pages and flowers on my laptop and my phone. It\u2019s locked before it leaves this device, then kept in my own private space on GitHub.</p><input id="sc" type="password" placeholder="Paste my palace link or key" aria-label="Paste my palace link or key" autocomplete="off" enterkeyhint="go">${d.sayNo ? `<p class="no" role="alert">${esc(d.sayNo)}</p>` : ''}${d.over ? `<p class="no" role="alert">A palace is already saved there. Open this app on a device that has it, tap \u201cAdd my phone\u201d, and paste that link here.</p>` : ''}${btn('Connect', 'syncgo')}${d.over ? `<div class="links">${link('I lost that link. Save this palace over it', 'syncover')}</div>` : ''}<div class="paper how"><h3>First time? I need a key, once</h3><ol><li>Open <a class="link" href="${KEYPAGE}" target="_blank" rel="noopener noreferrer">this GitHub page</a>.</li><li>Choose <b>Only select repositories</b>, then <b>${HOME_REPO}</b>.</li><li>Tap <b>Generate token</b>, copy it, and paste it above.</li></ol></div>`); };
 
 /* ---------- The flow: drop seeds, choose one, plant it, grow it, let the moon in ---------- */
 let mode = 'home', D = {}, busy = false;
@@ -1652,10 +1799,10 @@ const addSeed = big => `<button class="sow${big ? ' big' : ''}" data-a="add"><i>
 /* the old layer dissolves while the new one settles in */
 function show(m, d = {}, o = {}) {
   unpop(false);
-  document.scrollingElement.scrollTop = $('#app').scrollTop = $('#ui').scrollTop = 0; mode = m; D = d; const old = $('.layer:not(.out)'), l = document.createElement('section'), v = VIEW[m](d); l.className = (m === 'who' ? 'layer l-book l-' : 'layer l-') + m + (o.still ? ' still' : ''); l.innerHTML = v; const tab = m === 'late' ? d.tab || 'inner' : m; app.dataset.mode = {late: 'morning', who: 'book', wish: 'gold', ask: 'stuck'}[m] || m; $$('#tabs button').forEach(b => { b.dataset.a === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#tabs').inert = !/^(home|morning|inner|late)$/.test(m); $('#tabs').classList.toggle('sunup', !!today('dawn')); $('#tabs').classList.toggle('moonup', S.moon === dayKey());
+  document.scrollingElement.scrollTop = $('#app').scrollTop = $('#ui').scrollTop = 0; mode = m; D = d; const old = $('.layer:not(.out)'), l = document.createElement('section'), v = VIEW[m](d); l.className = (m === 'who' ? 'layer l-book l-' : 'layer l-') + m + (o.still ? ' still' : ''); l.innerHTML = v; const tab = m === 'late' ? d.tab || 'inner' : m; app.dataset.mode = {late: 'morning', who: 'book', wish: 'gold', ask: 'stuck', sync: 'stuck'}[m] || m; $$('#tabs button').forEach(b => { b.dataset.a === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#tabs').inert = !/^(home|morning|inner|late)$/.test(m); $('#tabs').classList.toggle('sunup', !!today('dawn')); $('#tabs').classList.toggle('moonup', S.moon === dayKey());
   if (old) { old.classList.add('out'); old.inert = true; if (o.still || calm.matches) old.remove(); else setTimeout(() => old.remove(), 220); }
   if (o.pre) { l.classList.add('pre'); l.insertAdjacentHTML('afterbegin', '<button class="dear" data-a="lift">Dear today,</button>'); }
-  $('#ui').append(l); $$('canvas[data-voice]', l).forEach(e => portrait(e, e.dataset.voice)); PTR.on = false; if (!o.still) { l.scrollTop = 0; stage(o.scene || (/^(focus|hard)$/.test(m) && (bathing(S.grow) || tidying(S.grow)) ? 'bath' : m === 'focus' && isLittle(S.grow) ? 'little' : m === 'flow' && d.k === 'dawn' ? 'morning' : SCENES[m]) || 'soft'); night(); const h = $('h1,h2', l); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } } $$('.step textarea', l).forEach(t => fit(t, 46)); if ($('#ft', l)) roomy($('#ft', l)); seat(); tick();
+  $('#ui').append(l); $$('canvas[data-voice]', l).forEach(e => portrait(e, e.dataset.voice)); if ($('.qr', l)) drawQr($('.qr', l), palaceLink()); PTR.on = false; if (!o.still) { l.scrollTop = 0; stage(o.scene || (/^(focus|hard)$/.test(m) && (bathing(S.grow) || tidying(S.grow)) ? 'bath' : m === 'focus' && isLittle(S.grow) ? 'little' : m === 'flow' && d.k === 'dawn' ? 'morning' : SCENES[m]) || 'soft'); night(); const h = $('h1,h2', l); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } } $$('.step textarea', l).forEach(t => fit(t, 46)); if ($('#ft', l)) roomy($('#ft', l)); seat(); tick();
 }
 /* the scenery makes room for whatever panel (or phone keyboard) is showing */
 /* the garden never grows taller than the space under the words */
@@ -1748,7 +1895,8 @@ const CAREASK = ['How would you do this for someone you love?', {Slowly: 'Then l
 const LIGHT = ['Tiny is still gold.', 'One kind act, with no audience.', 'A small thing, done, is a whole flower.', 'I see you, even when no one else does.'];
 
 const VIEW = {
-  hello: () => `<div class="top"><h1 class="big">${esc(S.ready ? 'When do I sleep?' : 'Welcome, princess')}</h1><p class="rise">${S.ready ? 'So she can wake with me, and nudge me to bed.' : 'This is a soft place for your real life.'}</p></div><div class="panel"><label class="sr" for="nm">Your name</label><input id="nm" type="text" maxlength="30" placeholder="What shall I call you?" value="${esc(S.name)}" autocomplete="given-name" enterkeyhint="go">${hours()}${btn(S.ready ? 'Save' : 'Come in', 'enter')}</div>`,
+  sync: d => syncView(d),
+  hello: () => `<div class="top"><h1 class="big">${esc(S.ready ? 'When do I sleep?' : 'Welcome, princess')}</h1><p class="rise">${S.ready ? 'So she can wake with me, and nudge me to bed.' : 'This is a soft place for your real life.'}</p></div><div class="panel"><label class="sr" for="nm">Your name</label><input id="nm" type="text" maxlength="30" placeholder="What shall I call you?" value="${esc(S.name)}" autocomplete="given-name" enterkeyhint="go">${hours()}${btn(S.ready ? 'Save' : 'Come in', 'enter')}${S.ready ? '' : `<div class="links">${link('I already have a palace', 'sync')}</div>`}</div>`,
   late: d => { const k = d.kn || 0, n = sleepLeft(), hr = Math.floor(n / 60), h = new Date().getHours(), q = SLEEPY[dayNum() % SLEEPY.length], N = SEEK[d.need] || [], bed = btn('Put me to bed', 'sleep'), wrap = (t, b) => `<div class="foot lace"><h1>${esc(t)}</h1>${b}</div>`, chips = (l, a) => `<div class="chips">${l.map(x => chip(x, a, x)).join('')}</div>`;
     if (k === 1) return wrap('What am I doing?', `<p class="left">The knight only asks. He never scolds.</p>${chips(DOING, 'kdoing')}<div class="links">${link('Put me to bed', 'sleep')}</div>`);
     if (k === 2) return wrap('What am I looking for?', `<p class="left">Under the ${esc(d.doing === 'just lying here' ? 'lying here' : d.doing)}, what do I want?</p>${chips(Object.keys(SEEK), 'kseek')}<div class="links">${link('Back', 'kback')}${link('Put me to bed', 'sleep')}</div>`);
@@ -1800,7 +1948,7 @@ const VIEW = {
   end: d => d.plant ? `<div class="panel lace journal"><h2>${d.k === 'mirror' ? 'One small thing for tomorrow?' : 'Is there one small thing to do?'}</h2><p class="sub">${d.k === 'mirror' ? 'It will be waiting when you wake up.' : 'Something real, because of what you just wrote.'}</p><input id="hs" type="text" maxlength="110" placeholder="One small, real thing\u2026" aria-label="One small thing" enterkeyhint="done">${btn(d.k === 'mirror' ? 'Save it for tomorrow' : 'Add it to my basket', 'honor')}<div class="links">${link(d.k === 'mirror' ? 'Nothing more tonight' : 'No, that\u2019s all', 'rest')}</div></div>`
       : `<div class="panel lace journal"><h2>Saved in your journal</h2><div class="page" id="pg">${pageHtml(d.pg)}</div>${btn('Next', 'onward')}<div class="links"><button class="link" data-a="release">Let this page go instead</button></div></div>`,
   book: d => `<button class="close" data-a="close">Close</button><div class="scroll full"><h1>${{progress: 'My progress', journal: 'My journal', insights: 'My insights'}[d.tab]}</h1><div class="chips seg">${[['progress', 'Progress'], ['journal', 'Journal'], ['insights', 'Insights']].map(([k, n]) => chip(n, 'tab', k, d.tab === k)).join('')}</div><div class="links">${link('My inner voices', 'who')}</div>${BOOK[d.tab](d)}
-    <details id="set"><summary>Settings and backup</summary><label>Name<input id="snm" type="text" maxlength="30" value="${esc(S.name)}"></label>${hours()}<label>Suggest after every work task<input id="alw" type="text" maxlength="60" placeholder="Nothing" value="${esc(S.always)}"></label><label>Sign on my office wall<input id="sgn" type="text" maxlength="12" value="${esc(S.sign)}"></label><button class="link" data-a="sound">${S.sound ? 'Turn sounds off' : 'Turn sounds on'}</button><p>Everything saves by itself the moment you do it, twice, only on this device. A backup is for a lost phone or cleared browser: save one now and then somewhere only you can open.</p><p class="ask">${S.backup ? 'Last backup: ' + new Date(S.backup).toLocaleDateString([], {month: 'long', day: 'numeric'}) : 'No backup yet'}</p>${btn('Save a backup', 'export')}<div class="links">${link('Restore a backup', 'import')}${d.del ? '' : link('Erase everything', 'erase')}</div>${d.del ? `<p><b>This erases every task, flower and page on this device. It can\u2019t be undone.</b></p>${btn('Keep everything', 'unerase')}<div class="links">${link('Yes, erase it all', 'erase2')}</div>` : ''}<input type="file" id="file" accept=".json,application/json" hidden></details></div>`,
+    <details id="set"><summary>Settings and backup</summary><label>Name<input id="snm" type="text" maxlength="30" value="${esc(S.name)}"></label>${hours()}<label>Suggest after every work task<input id="alw" type="text" maxlength="60" placeholder="Nothing" value="${esc(S.always)}"></label><label>Sign on my office wall<input id="sgn" type="text" maxlength="12" value="${esc(S.sign)}"></label><button class="link" data-a="sound">${S.sound ? 'Turn sounds off' : 'Turn sounds on'}</button><h3>All my devices</h3><p>${sync ? 'My palace is the same on every device I\u2019ve connected.' : 'Keep the same palace on my laptop and my phone.'}</p>${btn(sync ? 'My devices' : 'Connect my devices', 'sync')}<h3>Backup</h3><p>Everything saves by itself the moment I do it. A backup is one more copy, to keep somewhere only I can open.</p><p class="ask">${S.backup ? 'Last backup: ' + new Date(S.backup).toLocaleDateString([], {month: 'long', day: 'numeric'}) : 'No backup yet'}</p>${btn('Save a backup', 'export')}<div class="links">${link('Restore a backup', 'import')}${d.del ? '' : link('Erase everything', 'erase')}</div>${d.del ? `<p><b>This erases every task, flower and page on this device${sync ? ' and disconnects it. My other devices keep theirs' : ''}. It can\u2019t be undone.</b></p>${btn('Keep everything', 'unerase')}<div class="links">${link('Yes, erase it all', 'erase2')}</div>` : ''}<input type="file" id="file" accept=".json,application/json" hidden></details></div>`,
   wish: d => `<button class="close" data-a="close">Close</button><div class="mid high">${voice('knight')}<h1 class="say">What do I want to buy?</h1><input id="wi" type="text" maxlength="80" placeholder="Shoes, takeout, anything" aria-label="What I want to buy" enterkeyhint="done" autocomplete="off"><p>He\u2019ll hold it for one day. If I still want it then, I can choose it on purpose.</p>${btn('Hold it until tomorrow', 'hold')}<div class="links">${link('I\u2019m hungry. It\u2019s just food', 'feel', 'hungry')}${link('I\u2019ve thought about it. I\u2019m buying it', 'buy')}</div></div>`,
   ask: d => `<button class="close" data-a="askback">Close</button><div class="mid high">${voice(d.k || 'queen')}<h1 class="say">${esc((VOICES[d.k] || NAMELESS).q)}</h1><p>Let it answer. One honest line is plenty.</p><textarea id="aw" class="ruled" rows="3" maxlength="600" aria-label="The answer" placeholder="Honestly\u2026"></textarea>${btn('Keep it', 'askkeep')}</div>`,
   who: d => { const met = Object.keys(VOICES).filter(k => answers(['Who it was']).includes(VOICES[k].n)); return `<button class="close" data-a="whoback">Close</button><div class="scroll full"><h1>My inner voices</h1>
@@ -1959,6 +2107,11 @@ const A = {
   unline: id => { S.lines = S.lines.filter(l => l.id !== id); save(); redraw(); },
   sound: () => { S.sound = !S.sound; save(); wakeAudio(); redraw(); $('#set').open = true; toast(S.sound ? 'Soft sounds on' : 'Quiet'); },
   /* glitter or gold */
+  sync: () => show('sync', {back: mode === 'hello' ? 'hello' : 'book'}), syncback: () => { if (joining) return; if (!S.ready || !S.timed) return show('hello'); D.back === 'book' ? show('book', {tab: 'progress'}) : landing(); }, syncin: () => landing(),
+  syncgo: () => { const e = $('.layer:not(.out) #sc'), v = e.value.trim(), c = readCode(v); if (!v) return e.focus(); if (c) { D.ask = c; D.sayNo = ''; D.over = ''; return redraw(); } if (!/^(github_pat_|ghp_)\w{20,}$/.test(v)) { D.sayNo = 'That doesn\u2019t look like my palace link or a GitHub key.'; return redraw(); } join({t: v}); },
+  joinyes: () => { const c = D.ask; D.ask = null; join(c); }, joinno: () => { D.ask = null; S.ready ? landing() : show('hello'); }, syncover: () => { const t = D.over; D.over = ''; join({t, over: 1}); },
+  syncqr: () => { D.qr = 1; redraw(); }, synccopy: async () => { try { await navigator.clipboard.writeText(palaceLink()); toast('Copied. Keep it like a password.'); } catch (e) { toast('I couldn\u2019t copy it. Use the code instead.'); } },
+  syncnow: async () => { await step(1); toast(sync?.say ? 'Not yet. Everything here is safe.' : 'All in step.'); }, unsync: () => { unsync(); redraw(); toast('Disconnected. Everything on this device stays.'); },
   who: () => { if (mode === 'who') return; whoBack = [mode, D]; show('who', {}); }, whoback: () => show(...whoBack), queensay: () => { const v = $('.layer:not(.out) #qw').value.trim(); if (!v) return $('.layer:not(.out) #qw').focus(); S.queen.push(v); save(); snd.moon(); buzz(12); redraw(); toast('She\u2019ll say it when I need it.'); }, queenless: i => { const was = S.queen.slice(); S.queen.splice(+i, 1); save(); redraw(); toast('Removed.', () => { S.queen = was; save(); if (mode === 'who') redraw(); }); },
   wish: () => show('wish', {}), hold: () => { const e = $('.layer:not(.out) #wi'), v = e.value.trim(); if (!v) return e.focus(); S.wishes.push({id: uid(), t: v, ts: Date.now(), day: dayKey()}); save(); snd.moon(); buzz(12); show('gold', {held: 1}); }, buy: () => { const v = $('.layer:not(.out) #wi').value.trim(); if (v) { S.wishes.push({id: uid(), t: v, ts: Date.now(), r: 'thing'}); save(); } A.close(); toast('Chosen on purpose. Enjoy it.'); },
   gold: () => { aside(); show('gold', S.glitter ? {g: 1} : {}); }, feel: f => show('gold', {f}),
@@ -1972,7 +2125,7 @@ const A = {
   glitter: () => { S.glitter = Date.now() + 15 * 6e4; save(); wake(); show('gold', {g: 1}); }, back: () => { S.glitter = 0; save(); show('gold', {after: 1}); },
   after: v => { show('home'); toast({Fuller: 'Then some of it was gold.', Softer: 'You needed that, and gave it on purpose.', 'The same': 'Noticing is the whole skill.', Emptier: 'That\u2019s useful. The real need is still here, and it\u2019s a good one.'}[v]); },
   export: async () => { S.backup = Date.now(); save(); await give(`palace-backup-${dayKey()}.json`, JSON.stringify(S, null, 1)); }, import: () => $('#file').click(),
-  erase: () => { D.del = 1; redraw(); $('#set').open = true; $('#set').scrollIntoView({block: 'end'}); }, unerase: () => { D.del = 0; redraw(); toast('Everything is safe.'); }, erase2: () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.before'); localStorage.removeItem(KEY + '.bad'); } catch (e) {} S = BLANK(); forgetCopies(); hero = null; show('hello'); }
+  erase: () => { D.del = 1; redraw(); $('#set').open = true; $('#set').scrollIntoView({block: 'end'}); }, unerase: () => { D.del = 0; redraw(); toast('Everything is safe.'); }, erase2: () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.before'); localStorage.removeItem(KEY + '.bad'); } catch (e) {} unsync(); S = BLANK(); forgetCopies(); hero = null; show('hello'); }
 };
 /* choosing for her: goes through everything once before anything comes round again */
 function fresh(list, key) { let l = list.filter(x => !S.chose.includes(key(x))); if (!l.length) { const last = S.chose.at(-1), ks = list.map(key); S.chose = S.chose.filter(k => !ks.includes(k)); l = list.length > 1 ? list.filter(x => key(x) !== last) : list; } const x = one(l); S.chose.push(key(x)); S.chose = S.chose.slice(-60); save(); return x; }
@@ -2009,9 +2162,10 @@ function finish() {
 }
 /* every page is kept the moment it's finished. Letting go is a choice, and it really erases */
 function keepPage(pg) { if (pg.k === 'mirror') S.moon = dayKey(); if (!pg.x.length) { S.draft = null; save(); return show('end', {plant: 1, k: pg.k}); } Object.assign(pg, {id: uid(), ts: Date.now()}); S.pages.push(pg); const l = pg.k === 'mirror' && D.a[3]; if (l) for (const t of [...l.c, l.t.trim()]) if (t && !S.lines.some(x => x.t === t)) S.lines.push({id: uid(), t, pid: pg.id}); S.draft = null; save(); snd.moon(); show('end', {k: pg.k, pg}); }
-function forget(id) { const was = [S.pages, S.lines, S.stars]; S.pages = S.pages.filter(p => p.id !== id); S.lines = S.lines.filter(l => l.pid !== id); S.stars = S.stars.filter(s => s.pid !== id); save(); toast('Page let go.', () => { [S.pages, S.lines, S.stars] = was; save(); if (mode === 'book') redraw(); toast('It\u2019s back in your journal.'); }); }
+function forget(id) { const was = [S.pages, S.lines, S.stars]; S.gone = [...S.gone, id].slice(-3000); S.pages = S.pages.filter(p => p.id !== id); S.lines = S.lines.filter(l => l.pid !== id); S.stars = S.stars.filter(s => s.pid !== id); save(); toast('Page let go.', () => { [S.pages, S.lines, S.stars] = was; S.gone = S.gone.filter(x => x !== id); save(); if (mode === 'book') redraw(); toast('It\u2019s back in your journal.'); }); }
 /* a page left half-written is kept too */
-function stash() { const d = S.draft; S.draft = null; if (!d) return; const x = FLOW[d.k] ? collect(d) : (d.a || []).filter(Boolean).map(v => ['I wrote', [v.c.join(', '), v.t.trim()].filter(Boolean).join('. ')]).filter(a => a[1]); if (x.length) S.pages.push({id: uid(), ts: d.ts || Date.now(), k: d.k, x, part: 1}); save(); }
+function pageOf(d) { const x = FLOW[d.k] ? collect(d) : (d.a || []).filter(Boolean).map(v => ['I wrote', [v.c.join(', '), v.t.trim()].filter(Boolean).join('. ')]).filter(a => a[1]); return x.length ? {id: uid(), ts: d.ts || Date.now(), k: d.k, x, part: 1} : null; }
+function stash() { const d = S.draft; S.draft = null; if (!d) return; const p = pageOf(d); if (p) S.pages.push(p); save(); }
 /* the morning page is kept, and the one thing that matters becomes the first task */
 function intend(pg) { const m = pg.x.find(a => a[0] === 'What matters today')?.[1]; if (m) { const s = S.seeds.find(x => x.t === m); S.seeds.forEach(x => { delete x.first; }); if (s) s.first = 1; else if (S.grow?.t !== m) S.seeds.push({id: uid(), t: m, ...guess(m), first: 1}); } if (pg.x.length) { S.pages.push({id: uid(), ts: Date.now(), ...pg}); } S.draft = null; save(); snd.moon(); if (toWork()) return A.office(); pg.x.length ? A.morning() : show('home'); }
 /* a page lifts and fades; its words are gone from storage */
@@ -2022,7 +2176,7 @@ async function give(name, text) {
 }
 async function restore(file) {
   const old = S; try { const d = JSON.parse(await file.text()); if (d?.app !== 'palace') throw 0; const n = carry(d), b = BLANK(); for (const k in b) if (b[k] !== null && (typeof b[k] !== typeof n[k] || Array.isArray(b[k]) !== Array.isArray(n[k]))) n[k] = b[k];
-    n.seeds = n.seeds.filter(s => s?.t).map(s => ({...s, id: String(s.id || uid())})); n.flowers = n.flowers.filter(s => s?.t); n.pages = n.pages.filter(p => Array.isArray(p?.x)); for (const k in n.did) if (!n.did[k] || typeof n.did[k] !== 'object') delete n.did[k]; n.seeds.forEach(deco); n.flowers.forEach(deco); if (n.grow && !(Array.isArray(n.grow.steps) && n.grow.steps.length)) n.grow = null; if (n.draft && !FLOW[n.draft.k]) n.draft = null; n.ready = true; S = n; show('home'); save(); toast('Everything is back where it was.');
+    n.seeds = n.seeds.filter(s => s?.t).map(s => ({...s, id: String(s.id || uid())})); n.flowers = n.flowers.filter(s => s?.t); n.pages = n.pages.filter(p => Array.isArray(p?.x)); for (const k in n.did) if (!n.did[k] || typeof n.did[k] !== 'object') delete n.did[k]; n.seeds.forEach(deco); n.flowers.forEach(deco); if (n.grow && !(Array.isArray(n.grow.steps) && n.grow.steps.length)) n.grow = null; if (n.draft && !FLOW[n.draft.k]) n.draft = null; n.ready = true; delete n._b; S = n; base = null; show('home'); save(); toast('Everything is back where it was.');
   } catch (e) { S = old; if (mode !== 'book') show('book', {tab: 'progress'}); toast('That isn\u2019t a palace backup. Nothing was changed.'); }
 }
 
@@ -2038,7 +2192,7 @@ function tick() {
 }
 setInterval(tick, 500);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b && !busy && e.target.closest('#app') && !e.target.closest('button,#pop,#tabs') && $('.layer:not(.out) .tapall')) return $('.layer:not(.out) .tapall').click(); if (!b || busy || b.closest('.out')) return; const f = A[b.dataset.a]; if (f) f(b.dataset.v, b); });
-document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Escape' && !busy && /add|pick|gold|wish|ask|who|book|stuck|skin|sweat/.test(mode)) return mode === 'who' ? A.whoback() : mode === 'ask' ? A.askback() : mode === 'sweat' ? A.home() : mode === 'skin' ? A.skback() : /add|pick/.test(mode) ? A.home() : A.close(); if (e.key === 'Enter' && t.dataset?.i) { e.preventDefault(); return t.blur(); } if (e.key !== 'Enter' || t.tagName !== 'INPUT' || e.isComposing) return; const m = {nm: 'enter', nt: 'drop', ns: 'addstep', hs: 'honor', sw: 'driftown'}[t.id]; m ? A[m]() : t.blur(); });
+document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Escape' && !busy && /add|pick|gold|wish|ask|who|sync|book|stuck|skin|sweat/.test(mode)) return mode === 'who' ? A.whoback() : mode === 'ask' ? A.askback() : mode === 'sync' ? A.syncback() : mode === 'sweat' ? A.home() : mode === 'skin' ? A.skback() : /add|pick/.test(mode) ? A.home() : A.close(); if (e.key === 'Enter' && t.dataset?.i) { e.preventDefault(); return t.blur(); } if (e.key !== 'Enter' || t.tagName !== 'INPUT' || e.isComposing) return; const m = {nm: 'enter', nt: 'drop', ns: 'addstep', hs: 'honor', sw: 'driftown'}[t.id]; m ? A[m]() : t.blur(); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'nt') { D.t = t.value; const g = guess(t.value); if (D.auto) D.cat = t.value.trim() ? g.cat : D.cat; if (!D.setw) D.w = g.w; marks(); } else if (t.dataset.i) { S.grow.steps[+t.dataset.i].t = t.value.replace(/\n/g, ' '); fit(t, 46); save(); } else if (t.dataset.hab) { S.hab[t.dataset.hab] = t.value; save(); } else if (t.id === 'gt') { S.grow.t = t.value; save(); } else if (t.id === 'ft') { (D.a[D.i] = D.a[D.i] || {c: [], t: ''}).t = t.value; roomy(t); save(); } else if (t.id === 'idt') { S.identity = t.value; fit(t); save(); } else if (t.id === 'snm') { S.name = t.value.trim(); save(); } else if (/^(hwk|hbd)$/.test(t.id)) { if (t.value) { S[t.id === 'hwk' ? 'wake' : 'bed'] = t.value; save(); } } else if (t.id === 'alw') { S.always = t.value; save(); } else if (t.id === 'sgn') { S.sign = t.value.trim(); save(); } });
 document.addEventListener('change', e => { if (e.target.id === 'file' && e.target.files[0]) restore(e.target.files[0]); });
 /* the page gets longer as you write */
@@ -2058,11 +2212,12 @@ document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch' &&
 const vv = window.visualViewport; if (vv) vv.addEventListener('resize', () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); app.style.setProperty('--kb', k + 'px'); app.classList.toggle('kbd', k > 120); seat(); setTimeout(seat, 420); });
 /* leaving the app saves once more; a change made in another tab is picked up here, so neither overwrites the other */
 const keep = () => { if (S.ready) copyNow(); }; addEventListener('pagehide', keep);
-addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || busy) return; try { S = carry(JSON.parse(e.newValue)); hero = null; if (S.grow) enterFocus(); if (S.ready && document.hidden) show('home'); } catch (x) {} });
+addEventListener('hashchange', () => { const c = readCode(decodeURIComponent(location.hash)); if (/^#join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); if (c && !busy && !joining) show('sync', {ask: c, back: 'home'}); });
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || busy) return; try { S = carry(JSON.parse(e.newValue)); base = null; try { const b = JSON.parse(localStorage.getItem(BK) || 'null'); if (b && b._b === S._b) base = b.d; } catch (y) {} hero = null; if (S.grow) enterFocus(); if (S.ready && document.hidden) show('home'); } catch (x) {} });
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); if (!document.hidden && S.ready && !busy) { night(); if (/home|morning/.test(mode) || mode === 'late' && !late() || mode === 'sleep' && !isEve() && !late()) landing(); else if (mode === 'sleep' && late() && Date.now() - S.slept > 9e4) A.late('inner'); if (S.grow?.end || S.glitter) wake(); } });
 
 if (S.draft?.k === 'dawn' && !S.draft.q) { const o = S.draft.a, x = ['Today I want to feel', 'What matters today', 'I\u2019ll take care of myself with'].map((k, i) => o[i] && [k, [o[i].c.join(', '), o[i].t.trim()].filter(Boolean).join('. ')]).filter(a => a && a[1]); if (x.length) S.pages.push({id: uid(), ts: S.draft.ts || Date.now(), k: 'dawn', x, part: 1}); S.draft = null; save(); }
-if (S.draft && S.draft.day !== dayKey()) stash(); stage('home', true); if (S.grow) enterFocus(); S.ready ? landing() : show('hello'); night(true); requestAnimationFrame(frame); heal(); if (S.ready) navigator.storage?.persist?.().catch(() => {});
+if (S.draft && S.draft.day !== dayKey()) stash(); stage('home', true); if (S.grow) enterFocus(); S.ready ? landing() : show('hello'); night(true); requestAnimationFrame(frame); { const c = /^#join=/.test(location.hash) && readCode(decodeURIComponent(location.hash)); if (/^#join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); if (c) show('sync', {ask: c, back: 'home'}); else step(); } heal(); if (S.ready) navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 </script>
