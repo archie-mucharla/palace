@@ -969,6 +969,10 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 .joined .acct{grid-template-columns:1fr auto}.joined .acct .link{padding-inline:0}.joined .acct:last-child{border-bottom:0}
 .inl{display:inline-block;min-height:40px;padding:4px 0;font-size:15px;color:var(--ink);text-decoration:underline;text-decoration-color:#d9a3c0;text-underline-offset:4px}
 .avg .paper .big{font-size:34px;line-height:1.1;margin:0 0 6px}.avg .purse .big{font-size:52px}.avg .ac{text-align:left}
+/* full pages change over a solid page, and the tabs keep their place */
+.layer.out.under{animation:none;opacity:1}.layer.over{animation-duration:.2s;animation-delay:0s}
+@media(min-width:820px){.l-money .full.calm.mview>h1{margin-bottom:-4px}}
+@media(min-width:820px){.l-money .full.calm.mview>.pair{gap:16px}}
 
 </style>
 </head>
@@ -3398,7 +3402,7 @@ function vanity(c, q, X, z = 2) {
 }
 /* the picture lives inside the page. Bottles ease to where they belong; nothing jumps */
 function vanityOn(cv) {
-  const x = cv.getContext('2d'), k = Math.min(2.500, Math.max(1.500, devicePixelRatio || 1)), t0 = performance.now() / 1000; let last = 0; const aim = () => D.fill || purse()?.lv || {f: .62, j: .62, h: .62};
+  const x = cv.getContext('2d'), k = Math.min(2.500, Math.max(1.500, devicePixelRatio || 1)), t0 = VAN.t0 ||= performance.now() / 1000; let last = 0; const aim = () => D.fill || purse()?.lv || {f: .62, j: .62, h: .62};
   const paint = () => {
     if (!cv.isConnected) return; const n = performance.now(); if (n - last < 15) return requestAnimationFrame(paint); const dt = Math.min(.1, (n - last) / 1000); last = n; const w = cv.clientWidth, h = cv.clientHeight; if (w && (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k))) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
     const z = h / 352, X = w / z / 2, to = aim(), P = VAN.pour; if (P) { P.u += dt / 2.300; VAN[P.k] = mix(P.from, to[P.k], easeIO(cl((P.u - .24) / .6))); if (P.u >= 1) { VAN[P.k] = to[P.k]; VAN.pour = null; P.end?.(); } } for (const b of ['f', 'j', 'h']) if (VAN.pour?.k !== b && !(D.hold || '').includes(b)) VAN[b] = calm.matches ? to[b] : VAN[b] + (to[b] - VAN[b]) * (1 - Math.exp(-dt * 3.200)); for (const b of ['fly', 'puff']) if (VAN[b]) { VAN[b] += dt / 1.700; if (VAN[b] >= 1) VAN[b] = 0; }
@@ -4048,12 +4052,16 @@ const addSeed = big => `<button class="sow${big ? ' big' : ''}" data-a="add"><i>
 /* everything between waking up and starting the day wears its good jewellery */
 const LUX = (m, d) => /^(morning|slept|office)$/.test(m) || m === 'flow' && d.k === 'dawn' || m === 'skin' && d.id === 'am' || m === 'day' && d.from === 'dawn';
 let shownAt = 0;
+const SHEET = /\bl-(book|wish|look)\b/;
 function show(m, d = {}, o = {}) { shownAt = Date.now();
   unpop(false);
   document.scrollingElement.scrollTop = $('#app').scrollTop = $('#ui').scrollTop = 0; mode = m; D = d; const old = $('.layer:not(.out)'), l = document.createElement('section'), v = VIEW[m](d); l.className = (/^(who|list|events|event|money|payplan|bank)$/.test(m) ? 'layer l-book l-' : 'layer l-') + m + (o.still ? ' still' : '') + (LUX(m, d) ? ' lux' : ''); l.innerHTML = v; const tab = m === 'late' ? d.tab || 'inner' : m; app.dataset.mode = {late: 'morning', who: 'book', list: 'book', events: 'book', event: 'book', money: 'book', payplan: 'book', bank: 'book', look: 'gold', wish: 'gold', ask: 'stuck', sync: 'stuck'}[m] || m; $$('#tabs button').forEach(b => { b.dataset.a === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#tabs').inert = !/^(home|morning|inner|late)$/.test(m); $('#tabs').classList.toggle('sunup', !!today('dawn')); $('#tabs').classList.toggle('moonup', S.moon === dayKey());
-  if (old) { old.classList.add('out'); old.inert = true; if (o.still || calm.matches) old.remove(); else setTimeout(() => old.remove(), 220); }
+  if (old) { old.classList.add('out'); old.inert = true; if (o.still || calm.matches) old.remove(); else setTimeout(() => old.classList.contains('under') || old.remove(), 220); }
   if (o.pre) { l.classList.add('pre'); l.insertAdjacentHTML('afterbegin', '<button class="dear" data-a="lift">Dear today,</button>'); }
-  $('#ui').append(l); if (m === 'day') fitTitle($('.top h1', l)); $$('canvas[data-voice]', l).forEach(e => portrait(e, e.dataset.voice)); if ($('canvas.vanity', l)) vanityOn($('canvas.vanity', l)); if ($('.qr', l)) drawQr($('.qr', l), palaceLink()); PTR.on = false; if (!o.still) { l.scrollTop = 0; stage(o.scene || (/^(focus|hard)$/.test(m) && (bathing(S.grow) || tidying(S.grow)) ? 'bath' : m === 'focus' && isLittle(S.grow) ? 'little' : m === 'flow' && d.k === 'dawn' ? 'morning' : SCENES[m]) || 'soft'); night(); const h = $('h1,h2', l); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } } $$('.step textarea', l).forEach(t => fit(t, 46)); if ($('#gt', l)) fit($('#gt', l), 44); if ($('#ft', l)) roomy($('#ft', l)); seat(); tick();
+  $('#ui').append(l);
+  /* a full page over a full page: the old one stays solid underneath, so nothing behind ever shows through */
+  if (old?.isConnected && !o.still && SHEET.test(old.className) && SHEET.test(l.className) && old.offsetWidth <= l.offsetWidth + 1) { $$('.layer.under').forEach(e => e.remove()); old.classList.add('under'); l.classList.add('over'); l.addEventListener('animationend', e => { if (e.target === l) old.remove(); }); setTimeout(() => old.remove(), 1200); }
+  if (m === 'day') fitTitle($('.top h1', l)); $$('canvas[data-voice]', l).forEach(e => portrait(e, e.dataset.voice)); if ($('canvas.vanity', l)) vanityOn($('canvas.vanity', l)); if ($('.qr', l)) drawQr($('.qr', l), palaceLink()); PTR.on = false; if (!o.still) { l.scrollTop = 0; stage(o.scene || (/^(focus|hard)$/.test(m) && (bathing(S.grow) || tidying(S.grow)) ? 'bath' : m === 'focus' && isLittle(S.grow) ? 'little' : m === 'flow' && d.k === 'dawn' ? 'morning' : SCENES[m]) || 'soft'); night(); const h = $('h1,h2', l); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } } $$('.step textarea', l).forEach(t => fit(t, 46)); if ($('#gt', l)) fit($('#gt', l), 44); if ($('#ft', l)) roomy($('#ft', l)); seat(); tick();
 }
 /* the scenery makes room for whatever panel (or phone keyboard) is showing */
 /* the garden never grows taller than the space under the words */
